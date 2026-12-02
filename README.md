@@ -4,7 +4,7 @@ Speak and hear it translated. This quickstart pairs a Next.js voice client with 
 
 One `vendors.NewGeminiLive` provider handles audio in and audio out end to end. There is no separate STT, LLM, or TTS stage.
 
-Looking for a voice assistant you can talk to instead? See the conversational quickstart, [agora-gemini-4-live-go](https://github.com/AgoraIO-Community/agora-gemini-4-live-go).
+Looking for a voice assistant you can talk to instead? See the conversational quickstart, [agora-gemini-mllm-go](https://github.com/AgoraIO-Community/agora-gemini-mllm-go).
 
 The SDK routes `gemini-4-live-translate` to the correct Agora endpoint and adds the required `agora-feature: gemini` header from the model name, so this recipe sets neither.
 

@@ -104,7 +104,7 @@ Do not recreate Agora ConvoAI integration from memory. Provider schemas, SDK bui
 - `gemini-4-live-translate` is a new model and may change; hence `recipe_status: experimental`. The SDK routes it to the right Agora endpoint and adds the `agora-feature: gemini` header automatically.
 - Dependency: `github.com/AgoraIO/agora-agents-go/v2` v2.16.0 (published release).
 - `gemini-4-live-translate`: `translate_to` is a vendor allow-list; invalid codes cause an opaque 1007 mid-stream. Instructions, tools, and media_resolution are dropped while translating, and a greeting is never spoken, so none are sent; a thinking level is rejected with 400.
-- The conversational counterpart is `agora-gemini-4-live-go`.
+- The conversational counterpart is `agora-gemini-mllm-go`.
 
 ## Related Progressive Disclosure Docs
 
