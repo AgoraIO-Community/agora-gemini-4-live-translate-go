@@ -92,7 +92,7 @@ func assertKeys(t *testing.T, name string, m map[string]interface{}, want ...str
 }
 
 // assertExactKeys pins the whole /join body. The translate models send the GA Gemini
-// 3.8 body (advanced_features.enable_mllm, the SDK default
+// MLLM body (advanced_features.enable_mllm, the SDK default
 // parameters.audio_scenario), plus this
 // recipe's RTM, transcribe flags, metrics/error flags (same as the original
 // recipe), and the Live Translate params (translate_to, echo_target_language).
@@ -140,7 +140,7 @@ func assertRouting(t *testing.T, c wireCapture) {
 	if !strings.HasPrefix(c.req.URL.String(), agentkit.PreviewAPIBaseURL) {
 		t.Fatalf("request did not use dedicated endpoint: %s", c.req.URL)
 	}
-	// The Gemini 4 Live models use the GA Gemini 3.8 defaults.
+	// The Gemini 4 Live models use the GA Gemini MLLM path defaults.
 	if c.mllm["url"] != vendors.GeminiLiveURL {
 		t.Fatalf("url = %v, want %s", c.mllm["url"], vendors.GeminiLiveURL)
 	}

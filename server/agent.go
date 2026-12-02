@@ -195,7 +195,7 @@ func normalizeSelection(selected translateSelection) (translateSelection, error)
 
 // buildMllm builds the single Gemini Live Translate provider: speech in,
 // translated speech out. The SDK builds the translate model exactly like the GA
-// Gemini 3.8 model (URL, Puck voice, advanced_features.enable_mllm, default
+// Gemini MLLM path (URL, Puck voice, advanced_features.enable_mllm, default
 // audio_scenario) and picks the dedicated host and the `agora-feature: gemini` header
 // from the model name; do not set them here. The only translate params are
 // TranslateTo (mllm.params.translate_to) and EchoTargetLanguage
