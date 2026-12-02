@@ -34,7 +34,7 @@ stable_contracts:
 
 # Recipe Contract
 
-This repo is a base recipe for a Go-backed Agora Conversational AI live-translation quickstart (Gemini 4 Live Translate). It publishes the extension points that downstream recipes can customize while keeping the browser contract, secret boundary, and local verification flow stable.
+Base recipe for a Go-backed Agora live-translation quickstart (Gemini 4 Live Translate). It publishes extension points for downstream recipes while keeping the browser contract, secret boundary, and local verification flow stable.
 
 ## Recipe Role
 
@@ -49,14 +49,12 @@ This base recipe provides a copyable split-process starter with:
 - Go Gin token generation and managed agent lifecycle.
 - Next.js browser UI with RTC audio, RTM events, transcript, metrics, and connection status.
 - Rewrite-only `/api/*` browser facade that hides backend placement.
-- One Gemini Live MLLM handles voice end to end; there is no separate STT, LLM, or TTS stage.
+- One Gemini Live MLLM handles voice end to end.
 - Contract and local smoke verification that do not require live Agora calls.
 
 ## Baseline Implementation Guidance
 
-This Gemini demo is adapted from the Go-backed Agora quickstart. Use its source and progressive disclosure docs as the starting point for further customization.
-
-Do not recreate Agora ConvoAI integration from memory. Provider schemas, SDK builder fields, token behavior, and RTM event details can drift. For a new baseline implementation, follow [L1/L2/from_scratch_bootstrap.md](L1/L2/from_scratch_bootstrap.md) while copying verified patterns from this repo.
+Do not recreate the Agora integration from memory: provider schemas, SDK builder fields, token behavior, and RTM event details can drift. For a new baseline implementation, follow [L1/L2/from_scratch_bootstrap.md](L1/L2/from_scratch_bootstrap.md) while copying verified patterns from this repo.
 
 ## Extension Points
 
@@ -104,7 +102,6 @@ Do not recreate Agora ConvoAI integration from memory. Provider schemas, SDK bui
 - `gemini-4-live-translate` is a new model and may change; hence `recipe_status: experimental`. The SDK routes it to the right Agora endpoint and adds the `agora-feature: gemini` header automatically.
 - Dependency: `github.com/AgoraIO/agora-agents-go/v2` v2.16.0 (published release).
 - `gemini-4-live-translate`: `translate_to` is a vendor allow-list; invalid codes cause an opaque 1007 mid-stream. Instructions, tools, and media_resolution are dropped while translating, and a greeting is never spoken, so none are sent; a thinking level is rejected with 400.
-- The conversational counterpart is `agora-gemini-mllm-go`.
 
 ## Related Progressive Disclosure Docs
 
