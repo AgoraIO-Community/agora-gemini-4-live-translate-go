@@ -36,7 +36,7 @@ export function QuickstartPreCallCard({
 				Speak and hear it translated
 			</h1>
 			<p className="mt-[14px] text-sm font-medium leading-6 text-muted-foreground">
-				Live speech translation with the Gemini 4 Live Translate EAP model.
+				Live speech translation with the Gemini 4 Live Translate model.
 			</p>
 			<TranslateOptions translateTo={translateTo} onTranslateToChange={onTranslateToChange} echoTargetLanguage={echoTargetLanguage} onEchoTargetLanguageChange={onEchoTargetLanguageChange} disabled={isLoading} />
 

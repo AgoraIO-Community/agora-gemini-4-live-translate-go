@@ -11,11 +11,11 @@ type QuickstartPipelineMetricsProps = {
 	metrics: QuickstartAgentMetric[];
 };
 
-// Gemini Live EAP is end-to-end voice: one MLLM step, no ASR/LLM/TTS chain.
+// Gemini Live is end-to-end voice: one MLLM step, no ASR/LLM/TTS chain.
 const PIPELINE = [
 	{
 		key: "mllm",
-		label: "Gemini Live EAP MLLM",
+		label: "Gemini Live MLLM",
 		metricTypes: ["mllm", "llm"],
 	},
 ] as const;

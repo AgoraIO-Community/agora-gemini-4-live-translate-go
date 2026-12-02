@@ -1,14 +1,12 @@
-# agora-gemini-4-live-translate-go: Gemini 4 Live Translate (EAP)
+# agora-gemini-4-live-translate-go: Gemini 4 Live Translate
 
-Speak and hear it translated. This quickstart pairs a Next.js voice client with a Go Gin backend and a preview build of the Agora Go Agent SDK. It runs one model, `gemini-4-live-translate`: you speak in any language, and the agent speaks the translation back in the target language you picked. The transcript panel shows your speech as **Source** and the agent's speech as **Translation**.
+Speak and hear it translated. This quickstart pairs a Next.js voice client with a Go Gin backend built on the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go) (`github.com/AgoraIO/agora-agents-go/v2` v2.16.0). It runs one model, `gemini-4-live-translate`: you speak in any language, and the agent speaks the translation back in the target language you picked. The transcript panel shows your speech as **Source** and the agent's speech as **Translation**.
 
 One `vendors.NewGeminiLive` provider handles audio in and audio out end to end. There is no separate STT, LLM, or TTS stage.
 
-Looking for a voice assistant you can talk to instead? See the conversational quickstart, [agora-gemini-4-live-go](https://github.com/AgoraIO-Conversational-AI/agora-gemini-4-live-go).
+Looking for a voice assistant you can talk to instead? See the conversational quickstart, [agora-gemini-4-live-go](https://github.com/AgoraIO-Community/agora-gemini-4-live-go).
 
-> **EAP only.** `gemini-4-live-translate` is a Gemini Live early-access model. It is served only by the Agora EAP host, and requests must carry the `agora-feature: gemini` header. The SDK handles both: it picks the EAP host and adds the header from the model name, so this recipe sets neither. Access is account-gated, and the model, the EAP host, and this recipe may change or be withdrawn without notice.
->
-> **Temporary SDK dependency.** EAP support is not in a published `agora-agents-go` release yet. `server/go.mod` has a `replace` directive that points at a local checkout of the `preview-gemini-eap` branch (`../../../agora-agents-go`). Remove it and pin a published version once the SDK ships.
+The SDK routes `gemini-4-live-translate` to the correct Agora endpoint and adds the required `agora-feature: gemini` header from the model name, so this recipe sets neither.
 
 ## Parameters
 
@@ -28,7 +26,7 @@ No system prompt, greeting, or thinking level is sent. The translate model never
 
 ### What goes on the wire
 
-The SDK builds the EAP model like the GA Gemini 3.8 model: voice `Puck`, the default Gemini URL, `advanced_features.enable_mllm`, and `parameters.audio_scenario: "default"`. It never sends `mllm.enable`, which would stop the RTM latency metrics. It sends the Google key as `mllm.api_key`. The recipe adds:
+The SDK builds the model like the GA Gemini 3.8 model: voice `Puck`, the default Gemini URL, `advanced_features.enable_mllm`, and `parameters.audio_scenario: "default"`. It never sends `mllm.enable`, which would stop the RTM latency metrics. It sends the Google key as `mllm.api_key`. The recipe adds:
 
 - RTM (`advanced_features.enable_rtm`, `parameters.data_channel: "rtm"`).
 - `parameters.enable_metrics` and `enable_error_message` for the latency and error panels.
@@ -37,38 +35,51 @@ The SDK builds the EAP model like the GA Gemini 3.8 model: voice `Puck`, the def
 
 The request never includes `asr`, `llm`, or `tts`. All of this lives in `buildMllm` in `server/agent.go`.
 
-## Requirements
+## Prerequisites
 
-- Go 1.23+, Node.js 22+, and pnpm.
-- An Agora App ID and App Certificate (with EAP access), plus a Google API key.
-- The SDK checkout at `../../../agora-agents-go`, relative to `server/`, on the `preview-gemini-eap` branch.
+- Go 1.23+, Node.js 22+, and [pnpm](https://pnpm.io/).
+- An Agora account with a project that has an App ID and App Certificate ([Agora Console](https://console.agora.io/)).
+- A Google API key with access to the Gemini Live API.
+
+## Environment variables
+
+Copy the example files and fill in the placeholders. `make setup` copies `server/.env.example` to `server/.env.local` for you.
+
+| Variable | File | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `AGORA_APP_ID` | `server/.env.local` | yes | Agora App ID. |
+| `AGORA_APP_CERTIFICATE` | `server/.env.local` | yes | Agora App Certificate. Server-side only. |
+| `GOOGLE_API_KEY` | `server/.env.local` | yes | Google API key for Gemini. Server-side only. |
+| `PORT` | `server/.env.local` | no | Go backend port. Defaults to `8000`. |
+| `AGENT_BACKEND_URL` | `client/.env.local` | yes for the web client | URL of the Go backend. `make dev` sets it to `http://localhost:8000` for you; see `client/.env.local.example`. |
 
 ## Run locally
 
 From this folder:
 
 ```bash
+git clone https://github.com/AgoraIO-Community/agora-gemini-4-live-translate-go.git
+cd agora-gemini-4-live-translate-go
 make setup
-# Fill AGORA_APP_ID, AGORA_APP_CERTIFICATE, and GOOGLE_API_KEY in server/.env.local
-# (or: agora project env write server/.env.local --with-secrets).
-pnpm run dev:parallel
+# Edit server/.env.local and fill in AGORA_APP_ID, AGORA_APP_CERTIFICATE, GOOGLE_API_KEY
+make dev
 ```
 
-Gin listens on `http://localhost:8111`. Next.js picks a free frontend port, so open the Local URL it prints. Pick a target language, optionally turn on echo, click **Start Translating**, and speak. The browser calls the Next `/api/*` paths, which rewrite to Gin.
+Gin listens on `http://localhost:8000`. Next.js picks a free frontend port, so open the Local URL it prints. Pick a target language, optionally turn on echo, click **Start Translating**, and speak. The browser calls the Next `/api/*` paths, which rewrite to Gin.
 
 ## Verify
 
 ```bash
 cd server && go vet ./... && go test ./...
 cd ..
-pnpm run verify:web      # doctor + client API contract + Next build
-pnpm run verify:local:go # Next rewrite -> fake Go server smoke test
+make verify          # doctor + client API contract + Next build
+make verify-local-go # Next rewrite -> fake Go server smoke test
 ```
 
-With valid credentials and EAP access, `cd server && LIVE_GEMINI_CHECK=1 go test -run TestLiveGeminiEAP -v` starts a real session, confirms it is `RUNNING`, and stops it.
+With valid credentials, `cd server && LIVE_GEMINI_CHECK=1 go test -run TestLiveGeminiTranslate -v` starts a real session, confirms it is `RUNNING`, and stops it.
 
 ## Deploy
 
-Deploy `client/` and `server/` separately. In the Next.js deployment, set `AGENT_BACKEND_URL` to the public Go backend URL. Keep `AGORA_APP_CERTIFICATE` and `GOOGLE_API_KEY` on the server. The `replace` directive in `server/go.mod` points at a local path, so vendor or publish the SDK before you build a container image.
+Deploy `client/` and `server/` separately. In the Next.js deployment, set `AGENT_BACKEND_URL` to the public Go backend URL. Keep `AGORA_APP_CERTIFICATE` and `GOOGLE_API_KEY` on the server. A `Dockerfile` for the Go backend is included at the repo root.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md), [AGENTS.md](./AGENTS.md), and the [recipe contract](./docs/ai/RECIPE.md) for the request flow and extension points. Licensed under [MIT](./LICENSE).

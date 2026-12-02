@@ -19,7 +19,7 @@
 
 Edit `server/agent.go`:
 
-- **Translation:** edit `translateToAllowList`, `defaultTranslateTo`, `normalizeSelection`, and `buildMllm` in `server/agent.go` (and the matching `TRANSLATE_TO_OPTIONS` in `client/src/components/TranslateOptions.tsx`). The model is fixed to `gemini-4-live-translate`; no prompt, greeting, or thinking level is sent. The SDK builds the EAP model exactly like GA Gemini 3.8, so the voice defaults to `Puck`.
+- **Translation:** edit `translateToAllowList`, `defaultTranslateTo`, `normalizeSelection`, and `buildMllm` in `server/agent.go` (and the matching `TRANSLATE_TO_OPTIONS` in `client/src/components/TranslateOptions.tsx`). The model is fixed to `gemini-4-live-translate`; no prompt, greeting, or thinking level is sent. The SDK builds the translate model exactly like GA Gemini 3.8, so the voice defaults to `Puck`.
 - **RTM:** `WithAdvancedFeatures(&AdvancedFeatures{EnableRtm: ...})` with `WithParameters(&SessionParams{DataChannel: "rtm", EnableMetrics, EnableErrorMessage})`; feeds transcripts (Agora toolkit), latency metrics, and errors, as in the original recipe.
 - **Session:** `agentkit.CreateSessionOptions{...}` sets only channel, UIDs, and `ExpiresIn`. No `IdleTimeout` or `EnableStringUID`.
 

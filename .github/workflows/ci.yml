@@ -1,8 +1,5 @@
 name: ci
 
-# agora-gemini-4-live-translate-go. Note: server/go.mod temporarily replaces the
-# SDK with ../../../agora-agents-go (unpublished preview branch), so the backend
-# job needs that checkout until the SDK release ships gemini-4-live-translate.
 
 on:
   push:

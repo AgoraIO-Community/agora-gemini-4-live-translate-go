@@ -25,7 +25,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Backend: Go + Gin in `server`
 - Web API facade: Next rewrites in `client/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
-- Agent config: translate-only. The server always runs the Gemini Live EAP model `gemini-4-live-translate` (`translateModel` in `server/agent.go`). The pre-call `TranslateOptions` component sends a target language (`translateTo`, vendor allow-list, default `es`) and an echo toggle (`echoTargetLanguage`, default `false`). `model` is optional and must equal `gemini-4-live-translate`; any `thinkingLevel` returns 400. No system prompt, greeting, or thinking level is sent (live-tested: the translate model never speaks a greeting and ignores a prompt). The transcript labels user turns `Source` and agent turns `Translation`. The SDK handles the EAP host and the `agora-feature: gemini` header; do not hand-roll URLs or headers. GOOGLE_API_KEY is required. EAP/preview: `server/go.mod` temporarily `replace`s the SDK with the local `preview-gemini-eap` worktree until it is published. The conversational counterpart is `agora-gemini-4-live-go`.
+- Agent config: translate-only. The server always runs the Gemini Live model `gemini-4-live-translate` (`translateModel` in `server/agent.go`). The pre-call `TranslateOptions` component sends a target language (`translateTo`, vendor allow-list, default `es`) and an echo toggle (`echoTargetLanguage`, default `false`). `model` is optional and must equal `gemini-4-live-translate`; any `thinkingLevel` returns 400. No system prompt, greeting, or thinking level is sent (the translate model never speaks a greeting and ignores a prompt). The transcript labels user turns `Source` and agent turns `Translation`. The SDK handles routing for this model (host and `agora-feature: gemini` header); do not hand-roll URLs or headers. GOOGLE_API_KEY is required. The SDK is the published `github.com/AgoraIO/agora-agents-go/v2` v2.16.0. The conversational counterpart is `agora-gemini-4-live-go`.
 
 ## Supported Modes
 
@@ -155,8 +155,6 @@ Before finishing a change:
 
 ### General rules
 
-- **No AI tool names** — never mention claude, cursor, copilot, cody, aider, gemini, codex, chatgpt, or gpt-3/4 in commit messages or PR descriptions.
-- **No Co-Authored-By trailers** — omit AI attribution lines.
 - **No `--no-verify`** — let git hooks run normally.
 - **No git config changes** — do not modify `user.name` or `user.email`.
 
@@ -166,7 +164,6 @@ Before finishing a change:
 | --------------- | ------------------------------------------------------------ |
 | generate docs   | No `docs/ai/` directory exists yet                           |
 | update docs     | Code changed since the `Last Reviewed` date in L0            |
-| test docs       | Verify docs give agents the right context (writes `docs/ai/test-results.md`) |
 | fix docs        | Close findings from a docs review or test run                |
 
 The generator and tester live in the [AgoraIO-Community/ai-devkit](https://github.com/AgoraIO-Community/ai-devkit) skill set. See the [progressive disclosure standard](https://github.com/AgoraIO-Community/ai-devkit/blob/main/docs/standard/progressive-disclosure-standard.md) for the full specification.

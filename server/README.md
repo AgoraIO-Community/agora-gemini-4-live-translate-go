@@ -65,7 +65,7 @@ AGORA_APP_CERTIFICATE=your_agora_app_certificate
 GOOGLE_API_KEY=your_google_api_key
 ```
 
-This server runs only `gemini-4-live-translate` (Live Translate: speech in, translated speech out). `POST /startAgent` takes an optional `translateTo` (vendor allow-list `es fr ja pt zh ko hi ar de pt-BR pt-PT zh-CN zh-Hans cmn`, default `es`) and an optional `echoTargetLanguage` (default `false`). `model` is optional and must be `gemini-4-live-translate`; any other `model`, any `thinkingLevel`, or a `translateTo` outside the allow-list returns 400. No system prompt, greeting, or thinking level is sent. The SDK builds the EAP model exactly like the GA Gemini 3.8 model (voice `Puck`); the `/join` body is that GA body plus RTM, transcribe, metrics/error flags, and the translate params (see `docs/ai/L1/L2/managed_agent_config.md`). The SDK routes the session to the EAP host with the `agora-feature: gemini` header automatically. `go.mod` has a temporary `replace` to the local `preview-gemini-eap` SDK worktree.
+This server runs only `gemini-4-live-translate` (Live Translate: speech in, translated speech out). `POST /startAgent` takes an optional `translateTo` (vendor allow-list `es fr ja pt zh ko hi ar de pt-BR pt-PT zh-CN zh-Hans cmn`, default `es`) and an optional `echoTargetLanguage` (default `false`). `model` is optional and must be `gemini-4-live-translate`; any other `model`, any `thinkingLevel`, or a `translateTo` outside the allow-list returns 400. No system prompt, greeting, or thinking level is sent. The SDK builds the translate model exactly like the GA Gemini 3.8 model (voice `Puck`); the `/join` body is that GA body plus RTM, transcribe, metrics/error flags, and the translate params (see `docs/ai/L1/L2/managed_agent_config.md`). The SDK routes the session to the correct Agora endpoint with the `agora-feature: gemini` header automatically. `go.mod` has a temporary `replace` to the local `preview-gemini-eap` SDK worktree.
 To run alongside other demos, pass `PORT` to the backend process without
 adding it to `.env.local`.
 
@@ -98,7 +98,7 @@ agora project env write server/.env.local
 - `POST /startAgent`
 - `POST /stopAgent`
 
-`/get_config` returns a one-hour combined RTC + RTM token. This preview demo uses the selected Gemini MLLM (end-to-end voice, no ASR/LLM/TTS chain).
+`/get_config` returns a one-hour combined RTC + RTM token. This demo uses the selected Gemini MLLM (end-to-end voice, no ASR/LLM/TTS chain).
 
 Manual checks:
 

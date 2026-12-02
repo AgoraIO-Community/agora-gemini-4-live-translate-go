@@ -1,4 +1,4 @@
-# agora-gemini-4-live-translate-go: Go backend for Gemini 4 Live Translate (EAP)
+# agora-gemini-4-live-translate-go: Go backend for Gemini 4 Live Translate
 # Build stage
 FROM golang:1.23-bookworm AS build
 

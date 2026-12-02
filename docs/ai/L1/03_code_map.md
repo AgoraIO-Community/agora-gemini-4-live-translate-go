@@ -11,7 +11,6 @@ pnpm-workspace.yaml
 README.md                 # Setup + commands
 ARCHITECTURE.md           # Top-level environment model
 AGENTS.md                 # Contributor entry point
-CLAUDE.md                 # Pointer to AGENTS.md
 docs/ai/RECIPE.md         # Base recipe contract: extension points, invariants, stable contracts
 
 client/                   # Next.js 16 web app

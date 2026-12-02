@@ -38,7 +38,7 @@
     "clean": "pnpm run clean:backend && pnpm run clean:frontend",
     "clean:backend": "rm -rf server/bin",
     "clean:frontend": "rm -rf node_modules client/node_modules client/.next client/dist",
-    "dev:parallel": "concurrently -n backend,frontend -c blue,green \"cd server && PORT=8111 GOTMPDIR=/private/tmp go run .\" \"cd client && AGENT_BACKEND_URL=http://localhost:8111 pnpm exec next dev --webpack\""
+    "dev:parallel": "concurrently -n backend,frontend -c blue,green \"cd server && go run .\" \"cd client && AGENT_BACKEND_URL=http://localhost:8000 pnpm exec next dev --webpack\""
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

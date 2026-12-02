@@ -3,7 +3,7 @@ module agora-gemini-4-live-translate-go/server
 go 1.23.0
 
 require (
-	github.com/AgoraIO/agora-agents-go/v2 v2.9.0
+	github.com/AgoraIO/agora-agents-go/v2 v2.16.0
 	github.com/gin-contrib/cors v1.7.6
 	github.com/gin-gonic/gin v1.11.0
 	github.com/joho/godotenv v1.5.1
@@ -44,9 +44,3 @@ require (
 	golang.org/x/tools v0.34.0 // indirect
 	google.golang.org/protobuf v1.36.9 // indirect
 )
-
-// TEMPORARY: the Gemini Live EAP model gemini-4-live-translate exists only on
-// the unpublished `preview-gemini-eap` branch of
-// agora-agents-go. Remove this directive and pin a published release once the
-// SDK ships them.
-replace github.com/AgoraIO/agora-agents-go/v2 => ../../../agora-agents-go

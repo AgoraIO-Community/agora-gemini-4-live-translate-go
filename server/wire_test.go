@@ -91,7 +91,7 @@ func assertKeys(t *testing.T, name string, m map[string]interface{}, want ...str
 	}
 }
 
-// assertExactKeys pins the whole /join body. The EAP models send the GA Gemini
+// assertExactKeys pins the whole /join body. The translate models send the GA Gemini
 // 3.8 body (advanced_features.enable_mllm, the SDK default
 // parameters.audio_scenario), plus this
 // recipe's RTM, transcribe flags, metrics/error flags (same as the original
@@ -132,15 +132,15 @@ func assertExactKeys(t *testing.T, c wireCapture, mllmKeys []string, paramKeys .
 	}
 }
 
-func assertEAPRouting(t *testing.T, c wireCapture) {
+func assertRouting(t *testing.T, c wireCapture) {
 	t.Helper()
 	if got := c.req.Header.Get(agentkit.PreviewFeatureHeader); got != agentkit.PreviewFeatureGemini {
-		t.Fatalf("preview gate = %q", got)
+		t.Fatalf("feature gate = %q", got)
 	}
 	if !strings.HasPrefix(c.req.URL.String(), agentkit.PreviewAPIBaseURL) {
-		t.Fatalf("request did not use preview endpoint: %s", c.req.URL)
+		t.Fatalf("request did not use dedicated endpoint: %s", c.req.URL)
 	}
-	// The EAP models use the GA Gemini 3.8 defaults.
+	// The Gemini 4 Live models use the GA Gemini 3.8 defaults.
 	if c.mllm["url"] != vendors.GeminiLiveURL {
 		t.Fatalf("url = %v, want %s", c.mllm["url"], vendors.GeminiLiveURL)
 	}
@@ -151,7 +151,7 @@ func assertEAPRouting(t *testing.T, c wireCapture) {
 
 func TestTranslateModelWireShape(t *testing.T) {
 	c := startWithRecorder(t, translateSelection{TranslateTo: "pt-BR"})
-	assertEAPRouting(t, c)
+	assertRouting(t, c)
 	if c.params["model"] != vendors.GeminiLiveModel4LiveTranslate {
 		t.Fatalf("model = %v", c.params["model"])
 	}
@@ -168,7 +168,7 @@ func TestTranslateModelWireShape(t *testing.T) {
 
 func TestTranslateModelIsTheDefault(t *testing.T) {
 	c := startWithRecorder(t, translateSelection{})
-	assertEAPRouting(t, c)
+	assertRouting(t, c)
 	if c.params["model"] != translateModel {
 		t.Fatalf("model = %v, want %s", c.params["model"], translateModel)
 	}
@@ -220,11 +220,11 @@ func TestNormalizeSelectionModelAndThinking(t *testing.T) {
 
 func TestTranslateModelMatchesSDK(t *testing.T) {
 	if !vendors.IsGeminiLiveEAPModel(translateModel) {
-		t.Fatalf("%s should be an SDK Gemini Live EAP model", translateModel)
+		t.Fatalf("%s should be an SDK Gemini Live translate model", translateModel)
 	}
 }
 
-func TestStatelessStopUsesPreviewRoute(t *testing.T) {
+func TestStatelessStopUsesDedicatedRoute(t *testing.T) {
 	rec := &wireRecorder{}
 	stopper := &previewStopClient{client: agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 		Area: option.AreaUS, AppID: "0123456789abcdef0123456789abcdef",
@@ -237,10 +237,10 @@ func TestStatelessStopUsesPreviewRoute(t *testing.T) {
 		t.Fatal("no request captured")
 	}
 	if got := rec.req.Header.Get(agentkit.PreviewFeatureHeader); got != agentkit.PreviewFeatureGemini {
-		t.Fatalf("preview gate = %q", got)
+		t.Fatalf("feature gate = %q", got)
 	}
 	if !strings.HasPrefix(rec.req.URL.String(), agentkit.PreviewAPIBaseURL+"/") || !strings.HasSuffix(rec.req.URL.Path, "/agents/agent-9/leave") {
-		t.Fatalf("stop used %s, want preview leave endpoint", rec.req.URL)
+		t.Fatalf("stop used %s, want dedicated leave endpoint", rec.req.URL)
 	}
 	if !strings.HasPrefix(rec.req.Header.Get("Authorization"), "agora token=") {
 		t.Fatal("stop request is missing the ConvoAI token")

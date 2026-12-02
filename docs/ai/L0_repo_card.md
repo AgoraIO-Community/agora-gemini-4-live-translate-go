@@ -1,12 +1,12 @@
 # agora-gemini-4-live-translate-go — Repo Card
 
-> Gemini 4 Live Translate (EAP, `gemini-4-live-translate`) live speech translation demo: Next.js client + Go Gin backend using a preview build of the Agora Agent SDK.
+> Gemini 4 Live Translate (`gemini-4-live-translate`) live speech translation demo: Next.js client + Go Gin backend using the Agora Go Agent SDK.
 
 ## Identity
 
 | Field         | Value                                                              |
 | ------------- | ------------------------------------------------------------------ |
-| Demo | `agora-gemini-4-live-translate-go` (local SDK workspace) |
+| Demo | `agora-gemini-4-live-translate-go` (Go + Next.js) |
 | Type          | `distributed-system` (single repo, two co-located processes)       |
 | Language      | Go 1.23 (Gin) backend + Next.js 16 / React 19 / TypeScript client  |
 | Deploy Target | `client/` as Next.js app with rewrites to a reachable Go service   |

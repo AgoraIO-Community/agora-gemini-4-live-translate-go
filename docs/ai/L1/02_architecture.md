@@ -70,9 +70,9 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 
 ## Gemini MLLM Defaults
 
-The server always runs the Gemini Live EAP model `gemini-4-live-translate`. The one
+The server always runs the Gemini Live translate model `gemini-4-live-translate`. The one
 `GeminiLive` provider handles speech input and translated speech output. The SDK
-detects the EAP model and uses the EAP host with the `agora-feature: gemini` header;
+detects the translate model and uses the dedicated host with the `agora-feature: gemini` header;
 the recipe never sets these. The browser sends `translate_to` and
 `echo_target_language` (as `translateTo`/`echoTargetLanguage`). No greeting, system
 prompt, or thinking level is sent; the agent stays silent until the user speaks. RTM is enabled

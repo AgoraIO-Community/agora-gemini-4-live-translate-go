@@ -36,7 +36,7 @@ type agentStopper interface {
 
 // previewStopClient stops an agent by ID when its in-memory session is gone,
 // for example after a server restart. AgoraClient.StopAgent is production-only,
-// so the SDK's PreviewRequestOptions route this call to the same preview host
+// so the SDK's PreviewRequestOptions route this call to the same dedicated host
 // and agora-feature gate that the session start used.
 type previewStopClient struct {
 	client *agentkit.AgoraClient
@@ -88,7 +88,7 @@ func newAgentService() (*agentService, error) {
 		return nil, errors.New("GOOGLE_API_KEY is required for gemini-4-live-translate")
 	}
 
-	// AgentSession detects the Gemini MLLM and pins its preview route and gate.
+	// AgentSession detects the Gemini MLLM and pins its route and feature header.
 	agoraClient := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 		Area:           option.AreaUS,
 		AppID:          appID,
@@ -194,19 +194,18 @@ func normalizeSelection(selected translateSelection) (translateSelection, error)
 }
 
 // buildMllm builds the single Gemini Live Translate provider: speech in,
-// translated speech out. The SDK builds the EAP model exactly like the GA
+// translated speech out. The SDK builds the translate model exactly like the GA
 // Gemini 3.8 model (URL, Puck voice, advanced_features.enable_mllm, default
-// audio_scenario) and picks the EAP host and the `agora-feature: gemini` header
+// audio_scenario) and picks the dedicated host and the `agora-feature: gemini` header
 // from the model name; do not set them here. The only translate params are
 // TranslateTo (mllm.params.translate_to) and EchoTargetLanguage
 // (mllm.params.echo_target_language). transcribe_agent and transcribe_user feed
 // the client transcript panel: the user's speech is the source, the agent's
 // speech is the translation.
 //
-// No system prompt, greeting, or thinking level is sent. Live-tested on the
-// preview host: the translate model never speaks a greeting and ignores a
-// prompt, and the SDK preview guide warns that a translating session can close
-// with a Gemini 1007 on instructions, tools, or media_resolution.
+// No system prompt, greeting, or thinking level is sent. The translate
+// model never speaks a greeting and ignores a prompt, and a translating
+// session can close with a Gemini 1007 on instructions, tools, or media_resolution.
 func buildMllm(selected translateSelection, apiKey string) *vendors.GeminiLive {
 	echo := selected.EchoTargetLanguage
 	if echo == nil {

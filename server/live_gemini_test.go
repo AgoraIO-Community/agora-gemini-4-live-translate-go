@@ -13,9 +13,9 @@ import (
 )
 
 // Run with LIVE_GEMINI_CHECK=1 to verify Agora accepts and runs this demo.
-func TestLiveGeminiEAP(t *testing.T) {
+func TestLiveGeminiTranslate(t *testing.T) {
 	if os.Getenv("LIVE_GEMINI_CHECK") != "1" {
-		t.Skip("set LIVE_GEMINI_CHECK=1 to run the live EAP check")
+		t.Skip("set LIVE_GEMINI_CHECK=1 to run the live check")
 	}
 	if err := godotenv.Load(".env.local"); err != nil {
 		t.Fatal("load .env.local:", err)
