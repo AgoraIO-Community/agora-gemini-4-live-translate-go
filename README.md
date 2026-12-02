@@ -18,7 +18,7 @@ Live speech-to-speech translation demo. A Next.js voice client talks to a Go Gin
 | `AGORA_APP_CERTIFICATE` | `server/.env.local` | yes | Agora App Certificate. Server-side only. |
 | `GOOGLE_API_KEY` | `server/.env.local` | yes | Google API key for Gemini. Server-side only. |
 | `PORT` | `server/.env.local` | no | Go backend port. Defaults to `8000`. |
-| `AGENT_BACKEND_URL` | `client/.env.local` | yes | URL of the Go backend. `make dev` sets it to `http://localhost:8000`. See `client/.env.local.example`. |
+| `AGENT_BACKEND_URL` | `client/.env.local` | no | Go backend URL. `make dev` sets `http://localhost:8000`. Set it only when you run the client alone (see `client/.env.local.example`). |
 
 ## Run locally
 
@@ -46,9 +46,8 @@ Supported language codes: `es`, `fr`, `ja`, `pt`, `zh`, `ko`, `hi`, `ar`, `de`, 
 - The browser calls `/api/*` on Next.js, which rewrites to the Go backend.
 - The Go backend creates the RTC/RTM token and starts the agent with the Agora Go Agent SDK.
 - A single Gemini Live provider handles audio in and audio out.
-- The client shows the transcript, latency metrics, and connection state over RTM.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) and [docs/ai](./docs/ai/RECIPE.md) for the request flow and extension points.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the request flow and [docs/ai/RECIPE.md](./docs/ai/RECIPE.md) for a step-by-step guide to adapting the app.
 
 ## Verify
 

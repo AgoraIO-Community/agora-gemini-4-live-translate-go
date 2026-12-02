@@ -86,7 +86,7 @@ build: build-backend build-web
 
 build-backend:
 	mkdir -p "$(GO_BIN_DIR)"
-	cd server && go build -o "$(GO_BIN_DIR)/agent-quickstart-go" .
+	cd server && go build -o "$(GO_BIN_DIR)/agora-gemini-4-live-translate-go" .
 
 build-web:
 	cd client && pnpm build

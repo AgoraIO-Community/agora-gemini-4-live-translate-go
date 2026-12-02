@@ -1,5 +1,6 @@
 ---
 recipe_version: 1.0.0
+recipe_status: stable
 recipe_slug: agora-gemini-4-live-translate-go
 recipe_name: Agora Gemini 4 Live Translate (Go)
 extension_points:
@@ -166,7 +167,7 @@ Update `server/main_test.go` and `server/wire_test.go` when you change validatio
 ```bash
 make verify          # doctor, API contract checks, Next build
 make test            # Go backend tests (go test ./...)
-make build           # Go binary in server/bin and the Next build
+make build           # Go binary at server/bin/agora-gemini-4-live-translate-go and the Next build
 make verify-local    # also runs doctor-local, the Go-backed smoke test and the proxy check
 ```
 
@@ -180,8 +181,8 @@ Success means each command exits 0. For a live check, run `make dev`, open the c
 - There is no greeting, system prompt or thinking level. The model ignores a prompt, never speaks a greeting, and a request with `thinkingLevel` returns 400. The agent waits for the user to speak.
 - Do not send instructions, tools or `media_resolution`; they can close a translating session.
 - `GOOGLE_API_KEY` is required. The server logs a warning at startup when a variable is missing, and every endpoint then returns 500 "Service not properly configured".
-- `make doctor-local` checks only `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. The pnpm `doctor:local` script also checks `GOOGLE_API_KEY`.
-- Metrics and errors rely on `enable_metrics`, `enable_error_message` and RTM, which `start` sets. The SDK does not send `mllm.enable`, because with it the agent sent no RTM metrics and the latency panel stayed empty. The panel reads `mllm` and `llm` metric types.
+- `make doctor-local` checks only `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. Confirm `GOOGLE_API_KEY` is set in `server/.env.local` yourself, or run `pnpm run doctor:local`, which does check it.
+- Do not set `mllm.enable`. With it the agent sent no RTM metrics and the latency panel stayed empty.
 - `AGENT_BACKEND_URL` must be set for the client. Without it every `/api/*` call returns 404.
 - Do not add `client/app/api/**/route.ts`. Route handlers shadow the rewrites, and `make verify` fails.
 - `server/.env.local` is read from the working directory. Run the server from `server/`, as `make backend` does.
