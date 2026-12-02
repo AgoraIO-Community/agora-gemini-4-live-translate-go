@@ -26,7 +26,7 @@ help:
 setup: setup-env setup-backend setup-frontend
 	@printf "\nSetup complete.\n"
 	@printf "Next steps:\n"
-	@printf "  1. Run: agora project env write server/.env.local --with-secrets\n"
+	@printf "  1. Edit server/.env.local with your credentials\n"
 	@printf "  2. Run: make doctor-local\n"
 	@printf "  3. Run: make dev\n"
 
@@ -86,7 +86,7 @@ build: build-backend build-web
 
 build-backend:
 	mkdir -p "$(GO_BIN_DIR)"
-	cd server && go build -o "$(GO_BIN_DIR)/agent-quickstart-go" .
+	cd server && go build -o "$(GO_BIN_DIR)/agora-gemini-4-live-translate-go" .
 
 build-web:
 	cd client && pnpm build
