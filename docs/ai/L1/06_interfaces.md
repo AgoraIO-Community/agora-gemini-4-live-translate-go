@@ -67,7 +67,7 @@ Any non-null `thinkingLevel` returns 400 (`thinkingLevel is not supported by gem
 `echoTargetLanguage` defaults to `false`. Region codes like `es-ES` are rejected
 because the vendor closes the stream with a 1007. No greeting, system prompt,
 thinking level, or VAD override is sent.
-The SDK builds the Gemini 4 Live models exactly like the GA Gemini 3.8 model (voice
+The SDK builds the Gemini 4 Live models exactly like the GA Gemini MLLM path (voice
 `Puck`, `https://` URL, `advanced_features.enable_mllm`, default `parameters.audio_scenario`) and
 selects the dedicated route and feature header from the model name alone,
 then starts in the requester's RTC channel. No separate STT, LLM, or TTS vendor is configured.

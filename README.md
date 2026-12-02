@@ -26,7 +26,7 @@ No system prompt, greeting, or thinking level is sent. The translate model never
 
 ### What goes on the wire
 
-The SDK builds the model like the GA Gemini 3.8 model: voice `Puck`, the default Gemini URL, `advanced_features.enable_mllm`, and `parameters.audio_scenario: "default"`. It never sends `mllm.enable`, which would stop the RTM latency metrics. It sends the Google key as `mllm.api_key`. The recipe adds:
+The SDK builds the model like the GA Gemini MLLM path: voice `Puck`, the default Gemini URL, `advanced_features.enable_mllm`, and `parameters.audio_scenario: "default"`. It never sends `mllm.enable`, which would stop the RTM latency metrics. It sends the Google key as `mllm.api_key`. The recipe adds:
 
 - RTM (`advanced_features.enable_rtm`, `parameters.data_channel: "rtm"`).
 - `parameters.enable_metrics` and `enable_error_message` for the latency and error panels.

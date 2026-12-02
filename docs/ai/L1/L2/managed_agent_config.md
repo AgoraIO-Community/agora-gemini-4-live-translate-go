@@ -6,11 +6,11 @@ Read this when changing the Go demo's translate options or session options.
 `GOOGLE_API_KEY` from `server/.env.local`. It constructs `NewAgoraClient` and an
 `Agent` with one `vendors.NewGeminiLive` provider. The model is always
 `gemini-4-live-translate`; `normalizeSelection` validates the optional `model`, rejects any
-thinking level, and applies the `translateTo` default, and `buildMllm` builds the provider. The SDK builds the translate model exactly like the GA Gemini 3.8 model (voice `Puck`, `https://` URL, `advanced_features.enable_mllm`, default `parameters.audio_scenario`) and picks the dedicated route from the model name alone. There is no separate STT, LLM, or TTS stage, and `asr`, `llm`, `tts` never appear in the body.
+thinking level, and applies the `translateTo` default, and `buildMllm` builds the provider. The SDK builds the translate model exactly like the GA Gemini MLLM path (voice `Puck`, `https://` URL, `advanced_features.enable_mllm`, default `parameters.audio_scenario`) and picks the dedicated route from the model name alone. There is no separate STT, LLM, or TTS stage, and `asr`, `llm`, `tts` never appear in the body.
 
 ## Wire body
 
-The translate model sends the SDK's GA `models/gemini-3.8-live` body with only `params.model` changed; the SDK does no model-specific body shaping.
+The translate model sends the SDK's GA Gemini MLLM body with only `params.model` changed; the SDK does no model-specific body shaping.
 
 `properties` = `advanced_features {enable_mllm, enable_rtm}`, `agent_rtc_uid`, `channel`, `mllm`, `parameters {audio_scenario, data_channel, enable_error_message, enable_metrics}`, `remote_rtc_uids`, `token` (the Go SDK also adds top-level `appid`).
 `mllm` = `vendor`, `url` (`https://generativelanguage.googleapis.com`), `api_key`, `params`. `params` = `model` (`gemini-4-live-translate`), `voice` (`Puck`), `transcribe_agent`, `transcribe_user`, `translate_to`, `echo_target_language`. There is no `greeting_message`, `instructions`, or `thinking_level`.
