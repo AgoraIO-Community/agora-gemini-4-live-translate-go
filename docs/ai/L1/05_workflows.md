@@ -20,8 +20,8 @@
 Edit `server/agent.go`:
 
 - **Translation:** edit `translateToAllowList`, `defaultTranslateTo`, `normalizeSelection`, and `buildMllm` in `server/agent.go` (and the matching `TRANSLATE_TO_OPTIONS` in `client/src/components/TranslateOptions.tsx`). The model is fixed to `gemini-4-live-translate`; no prompt, greeting, or thinking level is sent. The SDK builds the translate model exactly like the GA Gemini MLLM path, so the voice defaults to `Puck`.
-- **RTM:** `WithAdvancedFeatures(&AdvancedFeatures{EnableRtm: ...})` with `WithParameters(&SessionParams{DataChannel: "rtm", EnableMetrics, EnableErrorMessage})`; feeds transcripts (Agora toolkit), latency metrics, and errors, as in the original recipe.
-- **Session:** `agentkit.CreateSessionOptions{...}` sets only channel, UIDs, and `ExpiresIn`. No `IdleTimeout` or `EnableStringUID`.
+- **RTM:** v3 always delivers transcripts (Agora toolkit), agent state, latency metrics and errors over RTM; there is nothing to enable.
+- **Session:** `agentkit.CreateSessionOptions{...}` sets channel, UIDs, `MaxDuration` (3600 s) and `AudioScenario: "chorus"` (sent as `transport.audio_scenario`). No `IdleTimeout`.
 
 After editing, run `make fmt` and `make verify-backend`.
 
@@ -58,7 +58,7 @@ make dev
 
 ## Token Renewal
 
-The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateConvoAIToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
+The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateClientToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
 
 ## Update Module Guides After Behavior Changes
 

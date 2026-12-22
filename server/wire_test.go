@@ -1,186 +1,189 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
-	"io"
+	"errors"
 	"net/http"
-	"reflect"
-	"sort"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
-// Captures the start request this demo actually sends.
-type wireRecorder struct {
-	req  *http.Request
-	body []byte
+const testAppID = "0123456789abcdef0123456789abcdef"
+
+type recordedRequest struct {
+	Method  string
+	Path    string
+	Feature string
+	Body    map[string]interface{}
 }
 
-func (w *wireRecorder) Do(req *http.Request) (*http.Response, error) {
-	var b []byte
-	if req.Body != nil {
-		b, _ = io.ReadAll(req.Body)
+// platformStub is a local stand-in for the v3 Platform API. The SDK sends
+// requests to it through AGORA_AGENTS_V3_BASE_URL, so the real path, headers
+// and body are recorded. No network calls leave the machine.
+type platformStub struct {
+	mu       sync.Mutex
+	requests []recordedRequest
+}
+
+func newPlatformStub(t *testing.T) *platformStub {
+	t.Helper()
+	stub := &platformStub{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := recordedRequest{Method: r.Method, Path: r.URL.Path, Feature: r.Header.Get(agentkit.PreviewFeatureHeader)}
+		_ = json.NewDecoder(r.Body).Decode(&rec.Body)
+		stub.mu.Lock()
+		stub.requests = append(stub.requests, rec)
+		stub.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, ":stop") {
+			if strings.Contains(r.URL.Path, "/gone:") {
+				w.WriteHeader(http.StatusConflict)
+				_, _ = w.Write([]byte(`{"reason":"TaskNotRunning"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"agent_session_id":"sess-1","status":"stopping","create_ts":1,"stop_ts":null,"failure":null}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"agent_session_id":"sess-1","status":"STARTING","create_ts":1}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("AGORA_AGENTS_V3_BASE_URL", server.URL)
+	return stub
+}
+
+func (p *platformStub) find(t *testing.T, method, suffix string) recordedRequest {
+	t.Helper()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, req := range p.requests {
+		if req.Method == method && strings.HasSuffix(req.Path, suffix) {
+			return req
+		}
 	}
-	w.req, w.body = req, b
-	return &http.Response{
-		StatusCode: 200,
-		Body:       io.NopCloser(strings.NewReader(`{"agent_id":"a1"}`)),
-		Header:     make(http.Header),
-	}, nil
+	t.Fatalf("no %s request ending in %q; got %+v", method, suffix, p.requests)
+	return recordedRequest{}
 }
 
 type wireCapture struct {
-	req    *http.Request
-	top    map[string]interface{}
-	props  map[string]interface{}
-	mllm   map[string]interface{}
-	params map[string]interface{}
+	req      recordedRequest
+	agent    map[string]interface{}
+	pipeline map[string]interface{}
+	mllm     map[string]interface{}
+	params   map[string]interface{}
 }
 
-// startWithRecorder starts a session against a recording transport. No network
-// calls are made.
-func startWithRecorder(t *testing.T, selection translateSelection) wireCapture {
+func newTestService(t *testing.T) *agentService {
 	t.Helper()
-	t.Setenv("AGORA_APP_ID", "0123456789abcdef0123456789abcdef")
-	t.Setenv("AGORA_APP_CERTIFICATE", "0123456789abcdef0123456789abcdef")
+	t.Setenv("AGORA_APP_ID", testAppID)
+	t.Setenv("AGORA_APP_CERTIFICATE", testAppID)
 	t.Setenv("GOOGLE_API_KEY", "FAKEKEY")
 	svc, err := newAgentService()
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := &wireRecorder{}
-	svc.sessionClient = agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-		Area: option.AreaUS, AppID: "0123456789abcdef0123456789abcdef",
-		AppCertificate: "0123456789abcdef0123456789abcdef", HTTPClient: rec,
-	})
-	if _, err := svc.start("ch", 123456, 100, selection); err != nil {
+	return svc
+}
+
+// startWithStub starts a session against the Platform API stub.
+func startWithStub(t *testing.T, selection translateSelection) wireCapture {
+	t.Helper()
+	stub := newPlatformStub(t)
+	svc := newTestService(t)
+	result, err := svc.start("ch", 123456, 100, selection)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.req == nil {
-		t.Fatal("no request captured")
+	if result.AgentID != "sess-1" {
+		t.Fatalf("agent id = %q, want the v3 session ID", result.AgentID)
 	}
-	var top map[string]interface{}
-	if err := json.Unmarshal(rec.body, &top); err != nil {
-		t.Fatal(err)
-	}
-	props, _ := top["properties"].(map[string]interface{})
-	mllm, _ := props["mllm"].(map[string]interface{})
+	req := stub.find(t, http.MethodPost, "/sessions/ephemeral")
+	agent, _ := req.Body["agent"].(map[string]interface{})
+	pipeline, _ := agent["pipeline"].(map[string]interface{})
+	mllm, _ := pipeline["mllm"].(map[string]interface{})
 	params, _ := mllm["params"].(map[string]interface{})
-	return wireCapture{req: rec.req, top: top, props: props, mllm: mllm, params: params}
+	return wireCapture{req: req, agent: agent, pipeline: pipeline, mllm: mllm, params: params}
 }
 
-func keysOf(m map[string]interface{}) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func assertKeys(t *testing.T, name string, m map[string]interface{}, want ...string) {
+func assertWire(t *testing.T, c wireCapture) {
 	t.Helper()
-	sort.Strings(want)
-	if got := keysOf(m); !reflect.DeepEqual(got, want) {
-		t.Fatalf("%s keys = %v, want %v", name, got, want)
+	wantPath := "/conversational-ai/v1/projects/" + testAppID + "/sessions/ephemeral"
+	if c.req.Path != wantPath {
+		t.Fatalf("path = %s, want %s", c.req.Path, wantPath)
 	}
-}
-
-// assertExactKeys pins the whole /join body. The translate models send the GA Gemini
-// MLLM body (advanced_features.enable_mllm, the SDK default
-// parameters.audio_scenario), plus this
-// recipe's RTM, transcribe flags, metrics/error flags (same as the original
-// recipe), and the Live Translate params (translate_to, echo_target_language).
-// No greeting_message, instructions, or thinking_level is ever sent.
-// asr, llm, and tts must never appear for MLLM. mllm.enable must never appear
-// either: with it in the body the agent sends no RTM message.metrics (TTFB),
-// so the latency panel stays empty.
-func assertExactKeys(t *testing.T, c wireCapture, mllmKeys []string, paramKeys ...string) {
-	t.Helper()
-	assertKeys(t, "properties", c.props,
-		"advanced_features", "agent_rtc_uid", "channel", "mllm", "parameters", "remote_rtc_uids", "token")
-	advancedFeatures := c.props["advanced_features"].(map[string]interface{})
-	assertKeys(t, "advanced_features", advancedFeatures, "enable_mllm", "enable_rtm")
-	if advancedFeatures["enable_mllm"] != true || advancedFeatures["enable_rtm"] != true {
-		t.Fatalf("advanced_features = %v", advancedFeatures)
+	// Early access: the SDK adds agora-feature: gemini.
+	if c.req.Feature != agentkit.PreviewFeatureGemini {
+		t.Fatalf("agora-feature = %q, want %q", c.req.Feature, agentkit.PreviewFeatureGemini)
 	}
-	parameters := c.props["parameters"].(map[string]interface{})
-	assertKeys(t, "parameters", parameters, "audio_scenario", "data_channel", "enable_error_message", "enable_metrics")
-	if parameters["audio_scenario"] != "default" || parameters["data_channel"] != "rtm" {
-		t.Fatalf("parameters = %v", parameters)
+	if c.pipeline["mode"] != "realtime" {
+		t.Fatalf("pipeline mode = %v, want realtime", c.pipeline["mode"])
 	}
-	assertKeys(t, "mllm", c.mllm, mllmKeys...)
-	assertKeys(t, "mllm.params", c.params, paramKeys...)
 	for _, banned := range []string{"asr", "llm", "tts"} {
-		if _, ok := c.props[banned]; ok {
-			t.Fatalf("properties must not contain %s", banned)
-		}
-		if _, ok := c.top[banned]; ok {
-			t.Fatalf("body must not contain %s", banned)
+		if _, ok := c.pipeline[banned]; ok {
+			t.Fatalf("pipeline must not contain %s", banned)
 		}
 	}
-	if c.mllm["vendor"] != "gemini" {
-		t.Fatalf("vendor = %v", c.mllm["vendor"])
+	if c.mllm["vendor"] != "gemini" || c.mllm["model"] != vendors.GeminiLiveModel4LiveTranslate {
+		t.Fatalf("mllm = %v", c.mllm)
 	}
-	if _, exists := c.mllm["enable"]; exists {
-		t.Fatalf("mllm.enable = %v, want absent", c.mllm["enable"])
+	if !strings.Contains(mustJSON(t, c.mllm["credential"]), "FAKEKEY") {
+		t.Fatalf("mllm credential is missing the Google key")
 	}
-}
-
-func assertRouting(t *testing.T, c wireCapture) {
-	t.Helper()
-	if got := c.req.Header.Get(agentkit.PreviewFeatureHeader); got != agentkit.PreviewFeatureGemini {
-		t.Fatalf("feature gate = %q", got)
+	if c.params["voice"] != "Puck" || c.params["transcribe_agent"] != true || c.params["transcribe_user"] != true {
+		t.Fatalf("params = %v", c.params)
 	}
-	if !strings.HasPrefix(c.req.URL.String(), agentkit.PreviewAPIBaseURL) {
-		t.Fatalf("request did not use dedicated endpoint: %s", c.req.URL)
+	// No greeting, prompt or thinking level: the translate model ignores a
+	// prompt, never greets, and can close the session on extra config.
+	for _, k := range []string{"instructions", "greeting"} {
+		if _, ok := c.agent[k]; ok {
+			t.Fatalf("agent must not send %s: %v", k, c.agent[k])
+		}
 	}
-	// The Gemini 4 Live models use the GA Gemini MLLM path defaults.
-	if c.mllm["url"] != vendors.GeminiLiveURL {
-		t.Fatalf("url = %v, want %s", c.mllm["url"], vendors.GeminiLiveURL)
+	if _, ok := c.params["thinking_level"]; ok {
+		t.Fatalf("thinking_level must be absent")
 	}
-	if c.params["voice"] != "Puck" {
-		t.Fatalf("voice = %v, want Puck", c.params["voice"])
+	body := mustJSON(t, c.req.Body)
+	for _, gone := range []string{"enable_rtm", "data_channel", "enable_metrics", "enable_error_message", "enable_string_uid", "expires_in", "advanced_features", "greeting_message"} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("v3 body must not contain %s: %s", gone, body)
+		}
+	}
+	transport, _ := c.req.Body["transport"].(map[string]interface{})
+	if transport["channel"] != "ch" || transport["uid"] != "123456" || transport["audio_scenario"] != "chorus" {
+		t.Fatalf("transport = %v", transport)
+	}
+	lifecycle, _ := c.req.Body["lifecycle"].(map[string]interface{})
+	if lifecycle["max_duration_ms"] != float64(3600000) {
+		t.Fatalf("lifecycle = %v", lifecycle)
 	}
 }
 
 func TestTranslateModelWireShape(t *testing.T) {
-	c := startWithRecorder(t, translateSelection{TranslateTo: "pt-BR"})
-	assertRouting(t, c)
-	if c.params["model"] != vendors.GeminiLiveModel4LiveTranslate {
-		t.Fatalf("model = %v", c.params["model"])
-	}
+	c := startWithStub(t, translateSelection{TranslateTo: "pt-BR"})
+	assertWire(t, c)
 	if c.params["translate_to"] != "pt-BR" {
 		t.Fatalf("translate_to = %v", c.params["translate_to"])
 	}
 	if c.params["echo_target_language"] != false {
 		t.Fatalf("echo_target_language = %v, want false by default", c.params["echo_target_language"])
 	}
-	// No greeting, prompt, or thinking level is sent.
-	assertExactKeys(t, c, []string{"api_key", "params", "url", "vendor"},
-		"model", "voice", "translate_to", "echo_target_language", "transcribe_agent", "transcribe_user")
 }
 
 func TestTranslateModelIsTheDefault(t *testing.T) {
-	c := startWithRecorder(t, translateSelection{})
-	assertRouting(t, c)
-	if c.params["model"] != translateModel {
-		t.Fatalf("model = %v, want %s", c.params["model"], translateModel)
-	}
-	assertExactKeys(t, c, []string{"api_key", "params", "url", "vendor"},
-		"model", "voice", "translate_to", "echo_target_language", "transcribe_agent", "transcribe_user")
-}
-
-func TestTranslateModelDefaultsAndEcho(t *testing.T) {
-	c := startWithRecorder(t, translateSelection{EchoTargetLanguage: boolPtr(true)})
+	c := startWithStub(t, translateSelection{})
+	assertWire(t, c)
 	if c.params["translate_to"] != defaultTranslateTo {
 		t.Fatalf("translate_to = %v, want default %s", c.params["translate_to"], defaultTranslateTo)
 	}
+}
+
+func TestTranslateModelEcho(t *testing.T) {
+	c := startWithStub(t, translateSelection{EchoTargetLanguage: boolPtr(true)})
 	if c.params["echo_target_language"] != true {
 		t.Fatalf("echo_target_language = %v", c.params["echo_target_language"])
 	}
@@ -219,30 +222,79 @@ func TestNormalizeSelectionModelAndThinking(t *testing.T) {
 }
 
 func TestTranslateModelMatchesSDK(t *testing.T) {
-	if !vendors.IsGeminiLiveEAPModel(translateModel) {
-		t.Fatalf("%s should be an SDK Gemini Live translate model", translateModel)
+	if !vendors.IsGeminiLivePreviewModel(translateModel) {
+		t.Fatalf("%s should be an SDK early access Gemini Live model", translateModel)
 	}
 }
 
-func TestStatelessStopUsesDedicatedRoute(t *testing.T) {
-	rec := &wireRecorder{}
-	stopper := &previewStopClient{client: agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-		Area: option.AreaUS, AppID: "0123456789abcdef0123456789abcdef",
-		AppCertificate: "0123456789abcdef0123456789abcdef", HTTPClient: rec,
-	})}
-	if err := stopper.StopAgent(context.Background(), "agent-9"); err != nil {
+func TestStopUsesSessionStop(t *testing.T) {
+	stub := newPlatformStub(t)
+	svc := newTestService(t)
+	if _, err := svc.start("ch", 123456, 100); err != nil {
 		t.Fatal(err)
 	}
-	if rec.req == nil {
-		t.Fatal("no request captured")
+	if err := svc.stop("sess-1"); err != nil {
+		t.Fatalf("stop: %v", err)
 	}
-	if got := rec.req.Header.Get(agentkit.PreviewFeatureHeader); got != agentkit.PreviewFeatureGemini {
-		t.Fatalf("feature gate = %q", got)
+	stub.find(t, http.MethodPost, "/projects/"+testAppID+"/sessions/sess-1:stop")
+}
+
+// After a restart the handle is gone; a session that already ended
+// server-side (409 TaskNotRunning) still stops cleanly.
+func TestStatelessStopTreatsFinishedSessionAsStopped(t *testing.T) {
+	stub := newPlatformStub(t)
+	svc := newTestService(t)
+	if err := svc.stop("gone"); err != nil {
+		t.Fatalf("stop of a finished session returned error: %v", err)
 	}
-	if !strings.HasPrefix(rec.req.URL.String(), agentkit.PreviewAPIBaseURL+"/") || !strings.HasSuffix(rec.req.URL.Path, "/agents/agent-9/leave") {
-		t.Fatalf("stop used %s, want dedicated leave endpoint", rec.req.URL)
+	stub.find(t, http.MethodPost, "/sessions/gone:stop")
+}
+
+func TestSessionAlreadyStopped(t *testing.T) {
+	apiError := func(status int, body string) error {
+		return core.NewAPIError(status, http.Header{}, errors.New(body))
 	}
-	if !strings.HasPrefix(rec.req.Header.Get("Authorization"), "agora token=") {
-		t.Fatal("stop request is missing the ConvoAI token")
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"not found", apiError(http.StatusNotFound, `{"reason":"TaskNotFound"}`), true},
+		{"not running", apiError(http.StatusConflict, `{"reason":"TaskNotRunning"}`), true},
+		{"stopping", apiError(http.StatusConflict, `{"reason":"TaskConflict"}`), true},
+		{"other conflict", apiError(http.StatusConflict, `{"reason":"IdempotencyKeyConflict"}`), false},
+		{"server error", apiError(http.StatusInternalServerError, `{"reason":"InternalError"}`), false},
+		{"transport error", errors.New("connection reset"), false},
+		{"nil", nil, false},
 	}
+	for _, tc := range cases {
+		if got := sessionAlreadyStopped(tc.err); got != tc.want {
+			t.Errorf("%s: sessionAlreadyStopped = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestStartRejectsValuesOverV3Limits(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.start(strings.Repeat("c", 65), 1, 2); err == nil || err.Error() != errChannelNameTooLong {
+		t.Fatalf("expected %q, got %v", errChannelNameTooLong, err)
+	}
+	if _, err := svc.start("room", maxRTCUID+1, 2); err == nil || err.Error() != errAgentUIDTooLarge {
+		t.Fatalf("expected %q, got %v", errAgentUIDTooLarge, err)
+	}
+	if _, err := svc.generateConfig("room", maxRTCUID+1); err == nil || err.Error() != errUIDTooLarge {
+		t.Fatalf("expected %q, got %v", errUIDTooLarge, err)
+	}
+	if status, _ := toHTTPError(errors.New(errChannelNameTooLong)); status != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", status)
+	}
+}
+
+func mustJSON(t *testing.T, v interface{}) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	return string(raw)
 }

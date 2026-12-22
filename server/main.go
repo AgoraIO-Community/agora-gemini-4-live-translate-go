@@ -183,7 +183,12 @@ func isValidationError(message string) bool {
 		errInvalidModel,
 		errInvalidTranslateTo,
 		errThinkingNotAllowed,
-		"agent_id is required and cannot be empty":
+		"agent_id is required and cannot be empty",
+		errChannelTooLong,
+		errUIDTooLarge,
+		errChannelNameTooLong,
+		errAgentUIDTooLarge,
+		errUserUIDTooLarge:
 		return true
 	default:
 		return false

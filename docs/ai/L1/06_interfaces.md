@@ -48,7 +48,7 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 ```json
 {
   "app_id": "string",
-  "token": "string",                // built by agentkit.GenerateConvoAIToken
+  "token": "string",                // built by agentkit.GenerateClientToken (RTC + RTM)
   "uid": "string",                  // serialized number
   "channel_name": "string",
   "agent_uid": "string"
@@ -68,8 +68,8 @@ Any non-null `thinkingLevel` returns 400 (`thinkingLevel is not supported by gem
 because the vendor closes the stream with a 1007. No greeting, system prompt,
 thinking level, or VAD override is sent.
 The SDK builds the Gemini 4 Live models exactly like the GA Gemini MLLM path (voice
-`Puck`, `https://` URL, `advanced_features.enable_mllm`, default `parameters.audio_scenario`) and
-selects the dedicated route and feature header from the model name alone,
+`Puck`) and
+selects the `agora-feature: gemini` header from the model name alone,
 then starts in the requester's RTC channel. No separate STT, LLM, or TTS vendor is configured.
 
 ## RTM Event Shapes (Client-Side)

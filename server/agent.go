@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/rand"
 	"net/http"
 	"os"
@@ -12,11 +14,24 @@ import (
 	"sync"
 	"time"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+)
+
+// Limits of the v3 API for RTC sessions.
+const (
+	maxChannelBytes = 64
+	maxRTCUID       = 2147483647
+)
+
+// Messages for values over the limits. main.go returns them with status 400.
+const (
+	errChannelTooLong     = "channel must be at most 64 bytes"
+	errUIDTooLarge        = "uid must be at most 2147483647"
+	errChannelNameTooLong = "channel_name must be at most 64 bytes"
+	errAgentUIDTooLarge   = "agent_uid must be at most 2147483647"
+	errUserUIDTooLarge    = "user_uid must be at most 2147483647"
 )
 
 type agentService struct {
@@ -30,33 +45,46 @@ type agentService struct {
 	sessions map[string]sessionStopper
 }
 
+// agentStopper stops a session by ID when this process no longer holds its handle.
 type agentStopper interface {
-	StopAgent(ctx context.Context, agentID string) error
+	Stop(ctx context.Context, sessionID string) error
 }
 
-// previewStopClient stops an agent by ID when its in-memory session is gone,
-// for example after a server restart. AgoraClient.StopAgent is production-only,
-// so the SDK's PreviewRequestOptions route this call to the same dedicated host
-// and agora-feature gate that the session start used.
-type previewStopClient struct {
+// v3SessionStopper stops sessions through the Platform session API
+// (POST /v1/projects/{appid}/sessions/{id}:stop). Early access sessions run on
+// the same v3 host and need no agora-feature header after start.
+type v3SessionStopper struct {
 	client *agentkit.AgoraClient
 }
 
-func (p *previewStopClient) StopAgent(ctx context.Context, agentID string) error {
-	token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions{
-		AppID: p.client.AppID(), AppCertificate: p.client.AppCertificate(), ChannelName: "stop", UID: 0,
-	})
-	if err != nil {
-		return err
-	}
-	opts := append([]option.RequestOption{option.WithToken(token)},
-		p.client.PreviewRequestOptions(agentkit.PreviewFeatureGemini)...)
-	err = p.client.Agents.Stop(ctx, &Agora.StopAgentsRequest{Appid: p.client.AppID(), AgentID: agentID}, opts...)
-	var apiErr *core.APIError
-	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+func (s v3SessionStopper) Stop(ctx context.Context, sessionID string) error {
+	_, err := s.client.Sessions.Stop(ctx, sessionID)
+	if sessionAlreadyStopped(err) {
 		return nil
 	}
 	return err
+}
+
+// sessionAlreadyStopped reports 404 TaskNotFound, or 409 TaskNotRunning / TaskConflict:
+// the session is gone or already stopping, so a stop request has nothing left to do.
+func sessionAlreadyStopped(err error) bool {
+	var apiErr *core.APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	if apiErr.StatusCode == http.StatusNotFound {
+		return true
+	}
+	if apiErr.StatusCode != http.StatusConflict || apiErr.Unwrap() == nil {
+		return false
+	}
+	var payload struct {
+		Reason string `json:"reason"`
+	}
+	if json.Unmarshal([]byte(apiErr.Unwrap().Error()), &payload) != nil {
+		return false
+	}
+	return payload.Reason == "TaskNotRunning" || payload.Reason == "TaskConflict"
 }
 
 type sessionStopper interface {
@@ -88,9 +116,9 @@ func newAgentService() (*agentService, error) {
 		return nil, errors.New("GOOGLE_API_KEY is required for gemini-4-live-translate")
 	}
 
-	// AgentSession detects the Gemini MLLM and pins its route and feature header.
+	// Area is optional. The default uses the global host, https://agents.api.agora.io.
+	// The SDK adds the agora-feature header for early access Gemini models.
 	agoraClient := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-		Area:           option.AreaUS,
 		AppID:          appID,
 		AppCertificate: certificate,
 	})
@@ -100,12 +128,15 @@ func newAgentService() (*agentService, error) {
 		certificate:   certificate,
 		googleAPIKey:  googleAPIKey,
 		sessionClient: agoraClient,
-		stopClient:    &previewStopClient{client: agoraClient},
+		stopClient:    v3SessionStopper{client: agoraClient},
 		sessions:      make(map[string]sessionStopper),
 	}, nil
 }
 
 func (s *agentService) generateConfig(channel string, uid int) (*configData, error) {
+	if uid > maxRTCUID {
+		return nil, errors.New(errUIDTooLarge)
+	}
 	userUID := uid
 	if userUID <= 0 {
 		userUID = randomInt(1000, 9999999)
@@ -115,6 +146,9 @@ func (s *agentService) generateConfig(channel string, uid int) (*configData, err
 	if channelName == "" {
 		channelName = generateChannelName()
 	}
+	if len(channelName) > maxChannelBytes {
+		return nil, errors.New(errChannelTooLong)
+	}
 
 	agentUID := randomInt(10000000, 99999999)
 	expiry, err := agentkit.ExpiresInHours(1)
@@ -122,11 +156,13 @@ func (s *agentService) generateConfig(channel string, uid int) (*configData, err
 		return nil, fmt.Errorf("resolve token expiry: %w", err)
 	}
 
-	token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions{
+	// RTC + RTM only: the client joins the channel and reads agent events over RTM,
+	// but this token cannot call the Conversational AI REST API.
+	token, err := agentkit.GenerateClientToken(agentkit.GenerateClientTokenOptions{
 		AppID:          s.appID,
 		AppCertificate: s.certificate,
 		ChannelName:    channelName,
-		UID:            userUID,
+		UID:            strconv.Itoa(userUID),
 		TokenExpire:    expiry,
 	})
 	if err != nil {
@@ -194,10 +230,8 @@ func normalizeSelection(selected translateSelection) (translateSelection, error)
 }
 
 // buildMllm builds the single Gemini Live Translate provider: speech in,
-// translated speech out. The SDK builds the translate model exactly like the GA
-// Gemini MLLM path (URL, Puck voice, advanced_features.enable_mllm, default
-// audio_scenario) and picks the dedicated host and the `agora-feature: gemini` header
-// from the model name; do not set them here. The only translate params are
+// translated speech out. The SDK fills in the Puck voice and picks the
+// `agora-feature: gemini` header from the model name; do not set them here. The only translate params are
 // TranslateTo (mllm.params.translate_to) and EchoTargetLanguage
 // (mllm.params.echo_target_language). transcribe_agent and transcribe_user feed
 // the client transcript panel: the user's speech is the source, the agent's
@@ -232,6 +266,15 @@ func (s *agentService) start(channelName string, agentUID, userUID int, selectio
 	if userUID <= 0 {
 		return nil, errors.New("user_uid is required and cannot be empty")
 	}
+	if len(channelName) > maxChannelBytes {
+		return nil, errors.New(errChannelNameTooLong)
+	}
+	if agentUID > maxRTCUID {
+		return nil, errors.New(errAgentUIDTooLarge)
+	}
+	if userUID > maxRTCUID {
+		return nil, errors.New(errUserUIDTooLarge)
+	}
 
 	var requested translateSelection
 	if len(selections) > 0 {
@@ -242,32 +285,22 @@ func (s *agentService) start(channelName string, agentUID, userUID int, selectio
 		return nil, err
 	}
 
-	expiresIn, err := agentkit.ExpiresInHours(1)
-	if err != nil {
-		return nil, fmt.Errorf("resolve session expiry: %w", err)
-	}
+	maxDuration := 3600 // hard stop after one hour (seconds)
 
-	// Same as the original recipe: RTM carries transcripts (Agora toolkit),
-	// state, latency metrics, and errors to the client.
-	enableRTM := true
-	enableMetrics := true
-	enableErrorMessage := true
-	dataChannel := agentkit.ParametersDataChannel("rtm")
-
-	agent := agentkit.NewAgent(s.sessionClient,
-		agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{EnableRtm: &enableRTM}),
-		agentkit.WithParameters(&agentkit.SessionParams{
-			DataChannel:        &dataChannel,
-			EnableErrorMessage: &enableErrorMessage,
-			EnableMetrics:      &enableMetrics,
-		}),
-	).WithMllm(buildMllm(selected, s.googleAPIKey))
+	// gemini-4-live-translate is early access: it runs only as an ephemeral
+	// session, and the SDK adds `agora-feature: gemini` to the start request.
+	//
+	// v2 also sent advanced_features.enable_rtm and parameters (data_channel,
+	// enable_metrics, enable_error_message). v3 always delivers transcripts,
+	// agent state, metrics and errors over RTM, so those fields are gone.
+	agent := agentkit.NewAgent(s.sessionClient).WithMllm(buildMllm(selected, s.googleAPIKey))
 
 	session := agent.CreateSession(agentkit.CreateSessionOptions{
-		Channel:    channelName,
-		AgentUID:   strconv.Itoa(agentUID),
-		RemoteUIDs: []string{strconv.Itoa(userUID)},
-		ExpiresIn:  expiresIn,
+		Channel:       channelName,
+		AgentUID:      strconv.Itoa(agentUID),
+		RemoteUIDs:    []string{strconv.Itoa(userUID)},
+		MaxDuration:   &maxDuration,
+		AudioScenario: "chorus", // web client → ultra-low-latency chorus profile
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -306,15 +339,17 @@ func (s *agentService) stop(agentID string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 
-		if err := session.Stop(ctx); err == nil {
+		err := session.Stop(ctx)
+		if err == nil || sessionAlreadyStopped(err) {
 			return nil
 		}
+		log.Printf("stop agent %s: session handle failed, retrying by session ID: %v", agentID, err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	if err := s.stopClient.StopAgent(ctx, agentID); err != nil {
+	if err := s.stopClient.Stop(ctx, agentID); err != nil {
 		return fmt.Errorf("stop agent: %w", err)
 	}
 
