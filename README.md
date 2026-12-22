@@ -2,6 +2,8 @@
 
 Live speech-to-speech translation demo. A Next.js voice client talks to a Go Gin backend built on the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go), and the agent speaks your words back in the target language using `gemini-4-live-translate`.
 
+This recipe uses the Agora Conversational AI **v3** platform (`https://agents.api.agora.io`) through `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. The early access Gemini models run as ephemeral sessions, and the SDK adds the `agora-feature: gemini` header for you. The v2 version of this recipe is on the [`v2` branch](https://github.com/AgoraIO-Community/agora-gemini-4-live-translate-go/tree/v2).
+
 ## Prerequisites
 
 - Go 1.23+, Node.js 22+, and [pnpm](https://pnpm.io/).

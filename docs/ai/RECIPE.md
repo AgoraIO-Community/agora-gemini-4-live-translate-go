@@ -44,7 +44,7 @@ Build and run a live speech-to-speech translation app. A Next.js browser client 
 - Node.js 22 or newer and pnpm (`packageManager` is `pnpm@10.23.0`).
 - GNU Make.
 - Next.js 16 and React 19 for the client (`client/package.json`).
-- Go SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.16.0 (pinned in `server/go.mod`).
+- Go SDK: `github.com/AgoraIO/agora-agents-go/v3` v3.0.0 (pinned in `server/go.mod`).
 - An Agora project with an App ID and App Certificate from the [Agora Console](https://console.agora.io/).
 - A Google API key with access to the Gemini Live API.
 
@@ -110,28 +110,23 @@ return vendors.NewGeminiLive(vendors.GeminiLiveOptions{
 })
 ```
 
-`start` attaches it to an agent with RTM, metrics and error messages enabled, then starts a session:
+`start` attaches it to an agent and starts an ephemeral v3 session. v3 always uses RTM for transcripts, state, metrics and errors, so there is nothing to enable:
 
 ```go
-agent := agentkit.NewAgent(s.sessionClient,
-	agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{EnableRtm: &enableRTM}),
-	agentkit.WithParameters(&agentkit.SessionParams{
-		DataChannel:        &dataChannel, // "rtm"
-		EnableErrorMessage: &enableErrorMessage,
-		EnableMetrics:      &enableMetrics,
-	}),
-).WithMllm(buildMllm(selected, s.googleAPIKey))
+agent := agentkit.NewAgent(s.sessionClient).WithMllm(buildMllm(selected, s.googleAPIKey))
 
+maxDuration := 3600 // seconds
 session := agent.CreateSession(agentkit.CreateSessionOptions{
-	Channel:    channelName,
-	AgentUID:   strconv.Itoa(agentUID),
-	RemoteUIDs: []string{strconv.Itoa(userUID)},
-	ExpiresIn:  expiresIn,
+	Channel:       channelName,
+	AgentUID:      strconv.Itoa(agentUID),
+	RemoteUIDs:    []string{strconv.Itoa(userUID)},
+	MaxDuration:   &maxDuration,
+	AudioScenario: "chorus", // transport.audio_scenario
 })
-agentID, err := session.Start(ctx)
+sessionID, err := session.Start(ctx) // returned to the browser as agent_id
 ```
 
-- Model: always `gemini-4-live-translate`. Do not set the URL or headers; the SDK does it from the model name.
+- Model: always `gemini-4-live-translate`. Do not set the URL or headers; the SDK adds `agora-feature: gemini` from the model name and runs it as an ephemeral session.
 - `translate_to`: the language the agent speaks. Default `es`.
 - `echo_target_language`: when `true`, speech that is already in the target language is spoken back too. Default `false`.
 - `transcribe_user` and `transcribe_agent` feed the transcript panel: the user's speech is the source and the agent's speech is the translation.

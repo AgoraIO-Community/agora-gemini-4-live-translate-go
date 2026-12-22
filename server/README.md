@@ -1,6 +1,6 @@
 # Agora Agent Service
 
-Gin-based Agora Conversational AI backend using the official Go SDK: `github.com/AgoraIO/agora-agents-go/v2`.
+Gin-based Agora Conversational AI backend using the official Go SDK: `github.com/AgoraIO/agora-agents-go/v3` (Conversational AI v3 platform, `https://agents.api.agora.io`).
 
 ## Quick Start
 
@@ -65,7 +65,7 @@ AGORA_APP_CERTIFICATE=your_agora_app_certificate
 GOOGLE_API_KEY=your_google_api_key
 ```
 
-This server runs only `gemini-4-live-translate` (Live Translate: speech in, translated speech out). `POST /startAgent` takes an optional `translateTo` (vendor allow-list `es fr ja pt zh ko hi ar de pt-BR pt-PT zh-CN zh-Hans cmn`, default `es`) and an optional `echoTargetLanguage` (default `false`). `model` is optional and must be `gemini-4-live-translate`; any other `model`, any `thinkingLevel`, or a `translateTo` outside the allow-list returns 400. No system prompt, greeting, or thinking level is sent. The SDK builds the translate model exactly like the GA Gemini MLLM path (voice `Puck`); the `/join` body is that GA body plus RTM, transcribe, metrics/error flags, and the translate params (see `docs/ai/L1/L2/managed_agent_config.md`). The SDK routes the session to the correct Agora endpoint with the `agora-feature: gemini` header automatically.
+This server runs only `gemini-4-live-translate` (Live Translate: speech in, translated speech out). `POST /startAgent` takes an optional `translateTo` (vendor allow-list `es fr ja pt zh ko hi ar de pt-BR pt-PT zh-CN zh-Hans cmn`, default `es`) and an optional `echoTargetLanguage` (default `false`). `model` is optional and must be `gemini-4-live-translate`; any other `model`, any `thinkingLevel`, or a `translateTo` outside the allow-list returns 400. No system prompt, greeting, or thinking level is sent. The SDK fills in the voice (`Puck`) and starts an ephemeral v3 session (`POST /v1/projects/{appid}/sessions/ephemeral` on `https://agents.api.agora.io`) with the `agora-feature: gemini` header automatically (see `docs/ai/L1/L2/managed_agent_config.md`).
 To run alongside other demos, pass `PORT` to the backend process without
 adding it to `.env.local`.
 

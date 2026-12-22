@@ -63,21 +63,21 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 
 `server/agent.go`:
 
-- `agentService` holds the `agentkit.AgoraClient` built with `option.AreaUS` plus app ID / app certificate credentials.
-- `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", then calls `agentkit.GenerateConvoAIToken` with `ExpiresInHours(1)`.
-- `start(...)` constructs `agentkit.NewAgent(...)` with `NewGeminiLive`, server-side RTM/error parameters, then `agent.CreateSession(...)` + `session.Start(ctx)`.
-- `stop(agentId)` ends the session via the SDK.
+- `agentService` holds the `agentkit.AgoraClient` built with app ID / app certificate credentials; the default host is `https://agents.api.agora.io`.
+- `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", then calls `agentkit.GenerateClientToken` with `ExpiresInHours(1)`.
+- `start(...)` constructs `agentkit.NewAgent(...)` with `NewGeminiLive`, then `agent.CreateSession(...)` + `session.Start(ctx)`, which starts an ephemeral v3 session.
+- `stop(agentId)` ends the session via the SDK, or by session ID with `client.Sessions.Stop` after a restart; 404 and 409 `TaskNotRunning` count as already stopped.
 
 ## Gemini MLLM Defaults
 
 The server always runs the Gemini Live translate model `gemini-4-live-translate`. The one
 `GeminiLive` provider handles speech input and translated speech output. The SDK
-detects the translate model and uses the dedicated host with the `agora-feature: gemini` header;
+detects the early access translate model, starts an ephemeral session and adds the `agora-feature: gemini` header;
 the recipe never sets these. The browser sends `translate_to` and
 `echo_target_language` (as `translateTo`/`echoTargetLanguage`). No greeting, system
-prompt, or thinking level is sent; the agent stays silent until the user speaks. RTM is enabled
-for transcripts (with `transcribe_agent`/`transcribe_user`) and `parameters.enable_metrics`/`enable_error_message` for latency and errors; the body has no `asr`, `llm`,
-`tts`, tools, idle timeout, string-UID, or turn-detection keys. Session expiry is one hour.
+prompt, or thinking level is sent; the agent stays silent until the user speaks. v3 always delivers
+transcripts (with `transcribe_agent`/`transcribe_user`), latency metrics and errors over RTM; the body has no `asr`, `llm`,
+`tts`, tools, idle timeout or turn-detection keys. `lifecycle.max_duration_ms` is one hour.
 
 ## Why This Shape
 
